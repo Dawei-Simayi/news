@@ -37,7 +37,18 @@ class LLMProvider:
         self.max_tokens = max_tokens
         self.temperature = temperature
         self.reasoning_effort = reasoning_effort
-        self.provider_options = provider_options
+        if provider_options:
+            normalized_options = {}
+            for k, v in provider_options.items():
+                if isinstance(v, list):
+                    normalized_options[k] = [item.lower() if isinstance(item, str) else item for item in v]
+                elif isinstance(v, str):
+                    normalized_options[k] = v.lower()
+                else:
+                    normalized_options[k] = v
+            self.provider_options = normalized_options
+        else:
+            self.provider_options = None
         self.batch_model = batch_model
         self.trust_env = trust_env
 
@@ -70,14 +81,15 @@ LLMProvider.DEEP_SEEK = LLMProvider(
 
 LLMProvider.OPEN_ROUTER = LLMProvider(
     api_key_env="OPEN_ROUTER_API_KEY",
-    base_url="https://openrouter.ai",
+    base_url="https://openrouter.ai/api/v1",
     model="z-ai/glm-5.3-flash:batch",
     models=["z-ai/glm-5.3-flash:batch"],
     batch_model="z-ai/glm-5.3-flash:batch",
-    trust_env= False,
+    trust_env=False,
     provider_options={
-        "sort": "price",
-        "allow_fallbacks": True,
+        'only': ['morph']
+        # "sort": "price",
+        # "allow_fallbacks": True,
     }
 )
 

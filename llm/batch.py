@@ -95,6 +95,8 @@ def build_requests(items: list[dict], prompt_template: str, provider, model: Opt
             "max_tokens": provider.max_tokens,
             "temperature": provider.temperature,
         }
+        if getattr(provider, "provider_options", None):
+            body["provider"] = provider.provider_options
         custom_id = custom_id_from_url(item.get("url") or "", str(idx))
         requests.append({"custom_id": custom_id, "body": body})
     return requests
@@ -134,8 +136,10 @@ def submit_batch(provider, requests: list[dict], model: Optional[str] = None) ->
     payload = {
         "endpoint": "/v1/chat/completions",
         "model": batch_model,
-        "requests": requests,
     }
+    if getattr(provider, "provider_options", None):
+        payload["provider"] = provider.provider_options
+    payload["requests"] = requests
 
     headers = _headers(provider)
     url = _batch_url(provider)

@@ -28,9 +28,9 @@ def call_llm(article_content: str, provider: LLMProvider, save_path: str = PROMP
     }
 
     if provider is LLMProvider.vectorengine:
-        create_kwargs.update({"extra_body": {"thinking": {"type": "disabled"}}})
+        create_kwargs.setdefault("extra_body", {})["thinking"] = {"type": "disabled"}
     if provider.provider_options:
-        create_kwargs["provider"] = provider.provider_options
+        create_kwargs.setdefault("extra_body", {})["provider"] = provider.provider_options
 
     response = client.chat.completions.create(**create_kwargs)
     return response.choices[0].message.content
@@ -78,7 +78,11 @@ def httpx_call_llm(
         "Content-Type": "application/json",
         "Authorization": f"Bearer {os.environ.get(provider.api_key_env)}"
     }
-    url = f"{provider.base_url.rstrip('/')}/chat/completions"
+    base = provider.base_url.rstrip("/")
+    if "openrouter.ai" in base and not (base.endswith("/v1") or base.endswith("/api/v1")):
+        url = f"{base}/api/v1/chat/completions"
+    else:
+        url = f"{base}/chat/completions"
     with provider.create_httpx_client() as client:
         response = client.post(
             url,
