@@ -87,7 +87,7 @@ LLMProvider.OPEN_ROUTER = LLMProvider(
     batch_model="z-ai/glm-5.3-flash:batch",
     trust_env=False,
     provider_options={
-        'only': ['together']
+        'only': ['sail-research/fp4']
         # "sort": "price",
         # "allow_fallbacks": True,
     }
