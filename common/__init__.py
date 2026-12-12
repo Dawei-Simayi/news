@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from .common_tools import get_news_paragraphs, get_article_list, get_next_data, filter_unique_urls, read_existing_urls, send_feishu_message
+from .common_tools import get_news_paragraphs, get_article_list, get_next_data, filter_unique_urls, normalize_url, read_existing_urls, send_feishu_message
 from .lock_manager import (
     STATUS_FETCHING,
     STATUS_IDLE,
@@ -16,6 +16,7 @@ __all__ = [
     "get_article_list",
     "get_next_data",
     "filter_unique_urls",
+    "normalize_url",
     "read_existing_urls",
     "send_feishu_message",
     "STATUS_FETCHING",

@@ -263,12 +263,15 @@ def get_news_paragraphs(url: str, selector: str, chrome_proxy_url: str, time_sel
 
 def normalize_url(url: str) -> str:
     """
-    将 URL 标准化：去除查询参数(?)和锚点(#)，统一转小写。
+    将 URL 标准化：去除查询参数(?)、锚点(#)和路径末尾斜杠，scheme/netloc 统一转小写。
     用于 URL 的去重和比对。
     """
+    if not url or not isinstance(url, str):
+        return ""
     parsed = urlparse(url.strip())
-    # 将 scheme 和 netloc 统一转小写，防止因大小写导致的误判
-    base_url = f"{parsed.scheme.lower()}://{parsed.netloc.lower()}{parsed.path}"
+    # 将 scheme 和 netloc 统一转小写，去掉路径末尾斜杠，防止因大小写或尾斜杠导致的误判
+    path = parsed.path.rstrip("/")
+    base_url = f"{parsed.scheme.lower()}://{parsed.netloc.lower()}{path}"
     return base_url
 
 
@@ -333,12 +336,14 @@ def filter_unique_urls(new_urls: list, data_path: str) -> list:
     internal_unique_map = {}
     existing_urls = read_existing_urls(data_path)
     for item in reversed(new_urls):
-        raw_url = item["url"] if isinstance(item, dict) else str(item)
+        raw_url = item.get("url") if isinstance(item, dict) else item
         base_url = normalize_url(raw_url)
+        if not base_url:
+            continue
         internal_unique_map[base_url] = item  # 后面的覆盖前面的
 
     # 2. 历史去重：过滤掉已经存在于 existing_urls 中的链接
-    normalized_existing = {normalize_url(url) for url in existing_urls}
+    normalized_existing = {normalize_url(url) for url in existing_urls if url}
     final_urls = []
     # 因为刚才倒序了，这里再倒序一次，恢复原本的抓取时间顺序
     for base_url in reversed(list(internal_unique_map.keys())):

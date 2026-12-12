@@ -93,11 +93,11 @@ WSJ_SECTIONS = [
 ]
 
 
-def fetch_all_news_url(existing_urls: set[str]) -> list[dict]:
+def fetch_all_news_url(existing_urls: set[str] | None = None) -> list[dict]:
     """
-    获取 WSJ 各板块文章列表，跨板块去重后过滤已爬链接，返回待爬取的新文章列表。
+    获取 WSJ 各板块文章列表，跨板块按标准化 URL（去参数）去重；若传入 existing_urls 则一并过滤已爬链接。
 
-    :param existing_urls: 已爬取的 URL 集合（用于过滤）
+    :param existing_urls: 可选，已爬取的 URL 集合（用于过滤）
     :return: 本次待爬取的新文章列表 [{"url": ..., "timestamp": ...}]
     """
     # 1. 抓取各板块文章列表
@@ -107,7 +107,7 @@ def fetch_all_news_url(existing_urls: set[str]) -> list[dict]:
         result = get_wsj_news_list(section_url, json_target_key="moreInArticles")
         if isinstance(result, list):
             for item in result:
-                if isinstance(item, dict):
+                if isinstance(item, dict) and item.get("url"):
                     all_targets.append({
                         "url": item.get("url"),
                         "timestamp": item.get("timestamp"),
@@ -115,20 +115,27 @@ def fetch_all_news_url(existing_urls: set[str]) -> list[dict]:
 
     logger.info(f"本次各板块共扫描到 {len(all_targets)} 条在线链接。")
 
-    # 2. 板块间去重（同一文章可能出现在多个板块）
+    # 2. 板块间去重（同一文章可能出现在多个板块且携带不同查询参数）
     seen = set()
     unique_targets = []
     for t in all_targets:
-        if t["url"] not in seen:
-            seen.add(t["url"])
+        norm_url = common.normalize_url(t["url"])
+        if norm_url and norm_url not in seen:
+            seen.add(norm_url)
             unique_targets.append(t)
     logger.info(f"跨板块去重后剩余 {len(unique_targets)} 条独立链接。")
 
-    # 3. 过滤已爬过的链接，只保留新链接
-    new_targets = [t for t in unique_targets if t["url"] not in existing_urls]
-    logger.info(f"排除已有链接后，待爬取新链接: {len(new_targets)} 条。")
+    # 3. 若传入历史集合，则按标准化 URL 过滤已爬过的链接
+    if existing_urls:
+        normalized_existing = {common.normalize_url(u) for u in existing_urls if u}
+        new_targets = [
+            t for t in unique_targets
+            if common.normalize_url(t["url"]) not in normalized_existing
+        ]
+        logger.info(f"排除已有链接后，待爬取新链接: {len(new_targets)} 条。")
+        return new_targets
 
-    return new_targets
+    return unique_targets
 
 
 def fetch_daily_news_url(date: str) -> list[dict]:
@@ -158,8 +165,9 @@ def fetch_daily_news_url(date: str) -> list[dict]:
             continue  # 避免因单版面为空中断后续版面
         for item in result:
             article_url = item.get("url")
-            if article_url and article_url not in seen_urls:
-                seen_urls.add(article_url)
+            norm_url = common.normalize_url(article_url)
+            if norm_url and norm_url not in seen_urls:
+                seen_urls.add(norm_url)
                 all_article_urls.append({
                     "url": article_url,
                     "timestamp": formatted_ts

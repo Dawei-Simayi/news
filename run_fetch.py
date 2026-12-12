@@ -19,6 +19,7 @@ import bloomberg
 import common
 from common.common_tools import (
     PARQUET_LOCK,
+    normalize_url,
     read_existing_urls,
     send_feishu_message,
 )
@@ -68,10 +69,12 @@ def merge_and_save(new_articles: list[dict], save_path: str, set_llm_done: bool 
 
         if content_list:
             df_final = pd.DataFrame(content_list)
-            df_final.drop_duplicates(subset=["url"], keep="first", inplace=True)
-            new_urls = {a["url"] for a in new_articles}
+            df_final["_norm_url"] = df_final["url"].map(normalize_url)
+            df_final.drop_duplicates(subset=["_norm_url"], keep="first", inplace=True)
+            new_norm_urls = {normalize_url(a["url"]) for a in new_articles if a.get("url")}
             if set_llm_done:
-                df_final.loc[df_final["url"].isin(new_urls), "llmDone"] = True
+                df_final.loc[df_final["_norm_url"].isin(new_norm_urls), "llmDone"] = True
+            df_final.drop(columns=["_norm_url"], inplace=True)
             df_final.sort_values("timestamp", ascending=False, inplace=True)
             # 数据目录可能不存在（首次运行或手动清理过），先确保父目录存在
             os.makedirs(os.path.dirname(os.path.abspath(save_path)) or ".", exist_ok=True)
@@ -112,8 +115,11 @@ def retry_failed_articles(business: str = "wsj") -> int:
 
 def fetch_wall_street_news_list() -> None:
     data_path = BUSINESS["wsj"]["data"]
-    existing_urls = read_existing_urls(data_path)
-    targets = Wall_Street.wsj_tools.fetch_all_news_url(existing_urls)
+    raw_targets = Wall_Street.wsj_tools.fetch_all_news_url()
+    targets = common.filter_unique_urls(raw_targets, data_path)
+    if not targets:
+        logger.info("没有新的 WSJ 文章需要处理。")
+        return
     new_articles = Wall_Street.wsj_tools.scrape_all(targets)
     if not new_articles:
         logger.info("没有新的 WSJ 文章需要处理。")
@@ -129,9 +135,8 @@ def fetch_wall_street_print_edition_news_list(date: str) -> None:
         logger.info(f"WSJ Print Edition ({date}) 未获取到文章链接。")
         return
 
-    # 过滤已爬取的链接，避免重复爬取正文
-    existing_urls = read_existing_urls(data_path)
-    new_targets = [item for item in news_url_list if item["url"] not in existing_urls]
+    # 过滤已爬取的链接（按去参数标准化 URL 去重），避免重复爬取正文
+    new_targets = common.filter_unique_urls(news_url_list, data_path)
 
     if not new_targets:
         logger.info(f"WSJ Print Edition ({date}) 所有文章已爬取，无需重复处理。")
@@ -218,10 +223,9 @@ def fetch_barrons_weekly():
 def fetch_ft() -> None:
     """抓取 FT.com 各板块文章并提交批次（异步收尾）"""
     data_path = BUSINESS["ft"]["data"]
-    existing_urls = read_existing_urls(data_path)
 
     targets = ft.ft_tools.fetch_all_news_url(page_count=1)
-    new_urls = [u for u in targets if u not in existing_urls]
+    new_urls = common.filter_unique_urls(targets, data_path)
     if not new_urls:
         logger.info("没有新的 FT 文章需要处理。")
         return
