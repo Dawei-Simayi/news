@@ -13,6 +13,7 @@ Batch API 允许一次性提交大量推理请求，OpenRouter 异步处理（24
 """
 import json
 import os
+import sys
 import threading
 import time
 from datetime import datetime
@@ -95,8 +96,6 @@ def build_requests(items: list[dict], prompt_template: str, provider, model: Opt
             "max_tokens": provider.max_tokens,
             "temperature": provider.temperature,
         }
-        if getattr(provider, "provider_options", None):
-            body["provider"] = provider.provider_options
         custom_id = custom_id_from_url(item.get("url") or "", str(idx))
         requests.append({"custom_id": custom_id, "body": body})
     return requests
